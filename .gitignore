@@ -1,0 +1,28 @@
+# --- Financial data: never commit real workbooks, statements or exports ---
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.pdf
+*.zip
+output/
+out/
+exports/
+
+# Local, possibly sensitive configuration overrides
+*.local.toml
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+build/
+dist/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
