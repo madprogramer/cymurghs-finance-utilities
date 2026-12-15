@@ -44,6 +44,7 @@ class Statement:
     closing_balance: Decimal | None = None
     source: str = ""
     problems: list[str] = field(default_factory=list)
+    empty: bool = False  # valid statement without transactions in the period
 
 
 _DESCRIPTIONS = [

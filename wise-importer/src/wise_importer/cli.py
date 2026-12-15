@@ -41,6 +41,8 @@ def _print_statement(st: Statement, facts, verbose: bool = True) -> None:
     period = (f"{st.period_start:%d-%m-%Y} → {st.period_end:%d-%m-%Y}"
               if st.period_start and st.period_end else "period unknown")
     print(f"\n== {st.source}: {st.currency or '???'} · {period} · {len(st.transactions)} transactions")
+    if st.empty:
+        print("   No transactions in this statement.")
     if st.opening_balance is not None or st.closing_balance is not None:
         print(f"   Opening {fmt_amount(st.opening_balance or 0)} · Closing {fmt_amount(st.closing_balance or 0)}")
     if verbose:
@@ -91,6 +93,8 @@ def cmd_update(args) -> int:
     for path in args.statements:
         st = _parse(path, facts)
         _print_statement(st, facts, verbose=args.verbose)
+        if st.empty:
+            continue
         if st.problems and not args.force:
             failed = True
         if args.sheet:

@@ -112,6 +112,59 @@ def test_parse_xlsx(tmp_path):
     assert st.closing_balance == Decimal("6300")
 
 
+WISE_XLSX_HEADER = ["ID", "Date", "Date Time", "Amount", "Currency", "Description", "Payment Reference",
+                    "Running Balance", "Exchange From", "Exchange To", "Exchange Rate", "Total Fees", "Payer Name",
+                    "Payee Name", "Payee Account Number", "Merchant", "Card Last Four Digits",
+                    "Card Holder Full Name", "Attachment", "Note", "Exchange To Amount", "Transaction Type",
+                    "Transaction Details Type"]
+
+
+def _wise_style_xlsx(path: Path, rows: list[list]) -> Path:
+    """Write an XLSX like Wise does: real header, but a wrong <dimension ref="A1"/> in the sheet XML."""
+    import re
+    import zipfile
+
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    wb.active.title = "All transactions"
+    wb.active.append(WISE_XLSX_HEADER)
+    for r in rows:
+        wb.active.append(r)
+    tmp = path.with_suffix(".tmp.xlsx")
+    wb.save(tmp)
+    with zipfile.ZipFile(tmp) as zin, zipfile.ZipFile(path, "w") as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename.startswith("xl/worksheets/sheet"):
+                data = re.sub(rb'<dimension ref="[^"]+"/>', b'<dimension ref="A1"/>', data)
+            zout.writestr(item, data)
+    tmp.unlink()
+    return path
+
+
+def test_parse_wise_xlsx_with_wrong_dimension(tmp_path):
+    row = [None] * len(WISE_XLSX_HEADER)
+    values = {"ID": "CARD-9", "Date": "22-02-2026", "Amount": 120, "Currency": "TRY",
+              "Description": "Card transaction of 120.00 TRY issued by Openai", "Running Balance": 5830,
+              "Transaction Type": "DEBIT", "Transaction Details Type": "CARD"}
+    for k, v in values.items():
+        row[WISE_XLSX_HEADER.index(k)] = v
+    p = _wise_style_xlsx(tmp_path / "statement_1_TRY_2026-02-01_2026-02-28.xlsx", [row])
+    st = parse_xlsx(p)
+    assert st.problems == []
+    tx = st.transactions[0]
+    assert tx.amount == Decimal("-120") and tx.kind == "card"  # sign from DEBIT
+    assert st.period_end == date(2026, 2, 28)
+
+
+def test_parse_empty_wise_xlsx(tmp_path):
+    p = _wise_style_xlsx(tmp_path / "statement_157561168_DKK_2026-04-11_2026-12-15.xlsx", [])
+    st = parse_xlsx(p)
+    assert st.empty and st.problems == [] and st.currency == "DKK"
+    assert st.period_start == date(2026, 4, 11)
+
+
 def test_shift_formula():
     args = ("Bank TRY", "Bank TRY", 7, 3, 6)
     assert shift_formula("=SUM(G3:G6)", *args) == "=SUM(G3:G9)"

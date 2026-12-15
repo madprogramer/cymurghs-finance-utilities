@@ -10,6 +10,7 @@ any extra columns don't matter. Known columns (Wise may add more):
 from __future__ import annotations
 
 import csv
+import re
 from collections.abc import Iterable
 from datetime import date, datetime
 from decimal import Decimal
@@ -35,9 +36,23 @@ ALIASES = {
     "payee": ["payee name"],
     "merchant": ["merchant"],
     "fees": ["total fees"],
+    "tx_type": ["transaction type"],  # DEBIT / CREDIT
+    "details_type": ["transaction details type"],  # e.g. CARD, TRANSFER, CONVERSION
 }
+DETAILS_KINDS = (("CONVERSION", "conversion"), ("EXCHANGE", "conversion"), ("FEE", "fee"), ("CARD", "card"))
 REQUIRED = ("id", "date", "amount")
 DATE_FORMATS = ("%d-%m-%Y", "%Y-%m-%d", "%d/%m/%Y", "%d.%m.%Y")
+# Wise file names: statement_157561168_DKK_2026-04-11_2026-12-15.xlsx
+FILENAME_RE = re.compile(r"_([A-Z]{3})_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})")
+
+
+def _from_filename(st: Statement, path: Path) -> Statement:
+    """Fill currency/period from Wise's file name when the content doesn't tell."""
+    if m := FILENAME_RE.search(path.stem):
+        st.currency = st.currency or m[1]
+        st.period_start = st.period_start or date.fromisoformat(m[2])
+        st.period_end = st.period_end or date.fromisoformat(m[3])
+    return st
 
 
 def parse_csv(path: Path, date_formats: tuple[str, ...] = DATE_FORMATS) -> Statement:
@@ -48,22 +63,28 @@ def parse_csv(path: Path, date_formats: tuple[str, ...] = DATE_FORMATS) -> State
         rows = list(csv.reader(fh, dialect=dialect))
     if not rows:
         return Statement(currency="", source=path.name, problems=["Empty CSV file."])
-    return parse_table(rows[0], ((i, r) for i, r in enumerate(rows[1:], start=2)), path.name, date_formats)
+    return _from_filename(
+        parse_table(rows[0], ((i, r) for i, r in enumerate(rows[1:], start=2)), path.name, date_formats), path)
 
 
 def parse_xlsx(path: Path, date_formats: tuple[str, ...] = DATE_FORMATS) -> Statement:
     """Wise Excel statement: the first sheet with an ID/Date/Amount header row (in the first 20 rows)."""
+    import warnings
+
     from openpyxl import load_workbook
 
-    wb = load_workbook(path, data_only=True, read_only=True)
+    with warnings.catch_warnings():  # Wise files have no default style; harmless
+        warnings.filterwarnings("ignore", message="Workbook contains no default style")
+        wb = load_workbook(path, data_only=True, read_only=True)
     try:
         for ws in wb.worksheets:
+            ws.reset_dimensions()  # Wise writes a wrong size (A1) into the file; read the real rows
             rows = list(ws.iter_rows(values_only=True))
             for h, header in enumerate(rows[:20]):
                 names = {norm(v) for v in header if not is_blank(v)}
                 if all(any(a in names for a in ALIASES[k]) for k in REQUIRED):
                     data = ((h + 1 + i, r) for i, r in enumerate(rows[h + 1:], start=1))
-                    return parse_table(list(header), data, f"{path.name}[{ws.title}]", date_formats)
+                    return _from_filename(parse_table(list(header), data, path.name, date_formats), path)
     finally:
         wb.close()
     return Statement(currency="", source=path.name,
@@ -119,12 +140,17 @@ def parse_table(header: list, rows: Iterable[tuple[int, list | tuple]], source: 
         st.currency = st.currency or currency
         if currency and currency != st.currency:
             st.problems.append(f"{source}:{line_no}: mixed currencies ({currency} vs {st.currency}).")
+        tx_type = text("tx_type").upper()
+        if (tx_type == "DEBIT" and amount > 0) or (tx_type == "CREDIT" and amount < 0):
+            amount = -amount
         fee = abs(_dec(raw("fees")) or Decimal(0))
         tx = WiseTransaction(
             id=text("id"), date=d, description=text("description"), amount=amount, currency=currency,
             balance=_dec(raw("balance")), fee=fee, merchant=text("merchant"), reference=text("reference"),
             counterparty=text("payee") if amount < 0 else text("payer"), source=f"{source}:{line_no}",
         )
+        details = text("details_type").upper()
+        tx.kind = next((kind for key, kind in DETAILS_KINDS if key in details), tx.kind)
         ex_from, ex_to = text("exchange_from").upper(), text("exchange_to").upper()
         to_amount, rate = _dec(raw("exchange_to_amount")), _dec(raw("exchange_rate"))
         if ex_from and ex_to and ex_from != ex_to:
@@ -136,5 +162,7 @@ def parse_table(header: list, rows: Iterable[tuple[int, list | tuple]], source: 
                 tx.fx_to = (abs(amount), ex_to)
         classify(tx)
         st.transactions.append(tx)
+    if not st.transactions and not st.problems:
+        st.empty = True
     check_running_balance(st)
     return st
