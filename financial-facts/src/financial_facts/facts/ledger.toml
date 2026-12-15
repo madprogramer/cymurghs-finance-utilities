@@ -1,0 +1,28 @@
+# Vocabulary of our ledger sheets (Google Sheets / Excel). Matching ignores case,
+# surrounding spaces and a trailing "?" or ":".
+#
+#   Row H-1:  Regnskabsår 2026 | | | | TRY | Market Rate TRY/DKK? | Bank |    | Gebyrer | ...
+#   Row H:    Dato | Type | Forklaring | Bilag | | | Ind | Ud | Ud | ...
+#   ...transactions...
+#   I alt   (SUM per column)
+#   Saldo   (balance)
+
+[ledger]
+fiscal_year_labels = ["Regnskabsår", "Regnskabsaar", "Regnskabsar"]
+bank_column = "Bank"                  # Ind/Ud columns representing the holding itself
+info_columns = ["TRY"]                # columns that are informational, never posted
+rate_column_keywords = ["rate", "kurs", "valutakurs"]
+
+# Labels in Type/Forklaring that mark special rows
+opening_labels = ["primo", "overført", "overfort", "opening", "åbningssaldo", "startsaldo", "fra sidste år"]
+total_labels = ["i alt", "ialt", "total", "totaler", "sum", "summer", "saldo", "balance", "ultimo", "resultat"]
+
+[ledger.columns]
+date = ["Dato", "Date"]
+type = ["Type"]
+text = ["Forklaring", "Tekst", "Beskrivelse", "Text", "Description"]
+voucher = ["Bilag", "Billag", "Bilagsnr", "Bilagsnr.", "Bilag nr", "Bilag nr.", "Voucher"]
+
+[ledger.directions]
+ind = ["Ind"]   # money in  (income / credit)
+ud = ["Ud"]     # money out (expense / debit)

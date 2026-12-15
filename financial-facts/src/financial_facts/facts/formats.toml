@@ -1,0 +1,34 @@
+# Formats and currencies used across our sheets, statements and e-conomic.
+
+[formats]
+base_currency = "DKK"                 # e-conomic agreement currency
+# Date formats we may find typed as text in the sheets (tried in order)
+sheet_date_formats = ["%d-%m-%Y", "%d.%m.%Y", "%d/%m/%Y", "%Y-%m-%d", "%d-%m-%y", "%d.%m.%y", "%d/%m/%y"]
+sheet_date_number_format = "DD-MM-YYYY"  # Excel number format for new date cells
+# Date formats used by Wise statements (PDF: "15 January 2026", CSV: "15-01-2026")
+wise_date_formats = ["%d %B %Y", "%d %b %Y", "%d-%m-%Y", "%Y-%m-%d", "%d/%m/%Y"]
+# Danish number display: 1.234,56
+decimal_separator = ","
+thousands_separator = "."
+
+# ---------------------------------------------------------------------------------------------
+# Currencies we hold. rate_quote describes how exchange rates are WRITTEN in our sheets:
+#   "base_per_100_units"  14.02 = 100 TRY costs 14.02 DKK   <- our convention
+#   "base_per_unit"       0.1402 DKK per 1 TRY
+#   "units_per_base"      7.13 TRY per 1 DKK
+# ---------------------------------------------------------------------------------------------
+[currencies.DKK]
+name = "Danish krone"
+
+[currencies.TRY]
+name = "Turkish lira"
+rate_quote = "base_per_100_units"
+rate_column = "Market Rate TRY/DKK"
+
+[currencies.EUR]
+name = "Euro"
+rate_quote = "base_per_100_units"
+
+[currencies.USD]
+name = "US dollar"
+rate_quote = "base_per_100_units"

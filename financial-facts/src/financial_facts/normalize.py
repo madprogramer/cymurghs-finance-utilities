@@ -82,9 +82,9 @@ def parse_number_text(text: str) -> Decimal | None:
     return -result if negative else result
 
 
-def parse_date_text(text: str) -> date | None:
-    s = text.strip()
-    for fmt in _DATE_FORMATS:
+def parse_date_text(text: str, formats: tuple[str, ...] | list[str] = _DATE_FORMATS) -> date | None:
+    s = re.sub(r"\s+", " ", text.strip())
+    for fmt in formats:
         try:
             return datetime.strptime(s, fmt).date()
         except ValueError:

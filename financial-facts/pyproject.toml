@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "financial-facts"
+version = "0.1.0"
+description = "Shared facts (formats, currencies, ledger layout, accounts, holdings, Wise rules) for cymurghs7466 finance utilities."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+financial-facts = "financial_facts.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+financial_facts = ["facts/*.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

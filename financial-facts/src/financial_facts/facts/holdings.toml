@@ -1,0 +1,22 @@
+# Holdings = bank accounts / currency balances. Each one is a ledger sheet.
+#   name          our name for the holding (Wise balances refer to it, see wise.toml)
+#   sheet         sheet name in the workbook (wildcards allowed: "Wise*")
+#   file          optional workbook file-name pattern (default "*")
+#   currency      currency of the amounts in the sheet
+#   bank_account  e-conomic account of the holding itself (Modkonto in the import)
+#   bank_column   optional, default from ledger.toml ("Bank")
+#   rate_column / rate_quote  optional, default from the currency in formats.toml
+#
+# TODO: replace these examples with our real holdings and their e-conomic accounts.
+
+[[holdings]]
+name = "Bank DKK"
+sheet = "Bank DKK"
+currency = "DKK"
+# bank_account =
+
+[[holdings]]
+name = "Bank TRY"
+sheet = "Bank TRY"
+currency = "TRY"
+# bank_account =

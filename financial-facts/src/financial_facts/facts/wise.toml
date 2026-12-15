@@ -1,0 +1,46 @@
+# Facts about our Wise account, used by wise-importer.
+
+[wise]
+fee_category = "Gebyrer"              # Wise fees are split into this column
+conversion_category = "Mellemregning" # currency conversions between our own Wise balances
+auto_voucher = true                   # number new rows with the next free Bilag number
+highlight_uncategorised = "FFF2CC"    # fill colour for rows that still need a category
+
+# Statement currency -> holding name (holdings.toml) whose sheet receives the transactions
+# TODO: map each Wise balance we have.
+[wise.balances]
+TRY = "Bank TRY"
+
+# Value written in the "Type" column per Wise transaction kind
+[wise.type_labels]
+card = "Kort"
+transfer_in = "Overførsel"
+transfer_out = "Overførsel"
+conversion = "Veksling"
+fee = "Gebyr"
+other = "Wise"
+
+# Categorisation rules: the first match wins. "match" is a case-insensitive regular
+# expression, tested against the description, merchant, counterparty and reference.
+# Optional: direction = "Ind" | "Ud". Unmatched rows are inserted without a category
+# and highlighted. economic-import will then flag them until they are categorised.
+[[wise.rules]]
+match = "openai|chatgpt|anthropic|claude|midjourney|perplexity"
+category = "AI udgifter"
+
+[[wise.rules]]
+match = "uber|bolt|taxi|bitaksi|dsb|rejsekort|airline|airways|pegasus|ryanair|flight"
+category = "7466 Transport"
+
+[[wise.rules]]
+match = "hotel|airbnb|booking\\.com|hostel"
+category = "7466 Indkvartering"
+
+[[wise.rules]]
+match = "domain|hosting|github|google \\*|cloudflare|namecheap"
+category = "7466 Udgifter Digitalt"
+
+[[wise.rules]]
+match = "kontingent|membership"
+direction = "Ind"
+category = "Forening Kontingenter"

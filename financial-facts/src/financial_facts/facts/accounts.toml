@@ -1,0 +1,62 @@
+# Line items = category columns in our sheets (the header above Ind/Ud).
+# account:     e-conomic account number (Regnskab › Kontoplan). Leave it out until it is
+#              known. economic-import refuses to export a category without an account.
+# directions:  which of Ind/Ud this category normally has
+# description: what belongs here (helps when categorising Wise transactions)
+#
+# TODO: fill in the account numbers when the e-conomic chart of accounts is set up.
+
+[categories."Gebyrer"]
+description = "Bank, card and transfer fees (incl. Wise fees)"
+directions = ["Ud"]
+# account =
+
+[categories."Mellemregning"]
+description = "Clearing between our own holdings (transfers, currency conversions)"
+directions = ["Ind", "Ud"]
+# account =
+
+[categories."AI udgifter"]
+description = "AI services and subscriptions"
+directions = ["Ud", "Ind"]
+# account =
+
+[categories."Forening Kontingenter"]
+description = "Membership fees (income)"
+directions = ["Ind", "Ud"]
+# account =
+
+[categories."7466 Udgifter Eventuelle"]
+description = "Event expenses"
+directions = ["Ud"]
+# account =
+
+[categories."7466 ROBOT"]
+description = "Robot parts and components"
+directions = ["Ud"]
+# account =
+
+[categories."7466 Ekvipering"]
+description = "Equipment"
+directions = ["Ud"]
+# account =
+
+[categories."7466 Indkvartering"]
+description = "Accommodation"
+directions = ["Ud"]
+# account =
+
+[categories."7466 Transport"]
+description = "Travel and transport"
+directions = ["Ud"]
+# account =
+
+[categories."7466 Udgifter Digitalt"]
+description = "Digital services, domains, hosting, software"
+directions = ["Ud"]
+# account =
+
+[categories."Diverse udgifter"]
+description = "Miscellaneous"
+directions = ["Ud", "Ind"]
+# account =

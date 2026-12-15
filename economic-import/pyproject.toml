@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Validate cymurghs7466 ledger workbooks and convert them to e-conomic daybook import files."
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["openpyxl>=3.1"]
+dependencies = ["openpyxl>=3.1", "financial-facts"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
