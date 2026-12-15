@@ -8,7 +8,7 @@ The **single source of truth** for facts about our finances. The other utilities
 | `ledger.toml` | Sheet vocabulary: `Dato/Type/Forklaring/Bilag` (+ `Billag`), `Ind`/`Ud`, `Regnskabsår`, opening labels (`Saldo primo`), totals labels (`I alt`, `Saldo`), the `Bank` column, informational columns (`TRY`) | both |
 | `accounts.toml` | Line items = category columns (`Gebyrer`, `Mellemregning`, `7466 ROBOT`, …), each with its e-conomic **account**, usual direction and description | both |
 | `holdings.toml` | Holdings = ledger sheets: sheet name, currency, e-conomic bank account | both |
-| `wise.toml` | Which sheet each Wise balance feeds, the fee and conversion categories, the Type labels, and the categorisation rules | wise-importer |
+| `wise.toml` | Wise balance ID → holding (sheet), the fee and conversion categories, the Type labels, and the categorisation rules | wise-importer |
 
 Edit the TOML files directly. They are plain text with comments. When loaded, the facts are
 **cross-checked**: for example, a Wise rule pointing at an unknown category, or a Wise balance
@@ -25,7 +25,7 @@ To use a different facts folder (e.g. a private copy with real numbers), set
 
 - `account` for every category (from the e-conomic chart of accounts, *Kontoplan*)
 - the real holdings and their `bank_account`
-- `[wise.balances]` for every Wise currency balance, plus more categorisation rules over time
+- `[wise.accounts]`: each Wise balance ID (the number in `statement_<ID>_<CUR>_…` file names) → holding, plus more categorisation rules over time
 
 ## Python API
 
@@ -34,7 +34,7 @@ from financial_facts import load_facts, base_per_unit, rate_in_quote
 
 facts = load_facts()
 facts.account_for("Gebyrer")          # -> int | None
-facts.wise_holding("TRY")             # -> HoldingFact for the sheet receiving Wise TRY
+facts.wise_holding("155658818", "TRY")  # -> HoldingFact for that Wise balance
 base_per_unit(Decimal("14.02"), "base_per_100_units")   # -> 0.1402
 ```
 

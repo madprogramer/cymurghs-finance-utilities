@@ -31,7 +31,10 @@ def main(argv: list[str] | None = None) -> int:
               f"rate {h.rate_quote}")
         if h.bank_account is None:
             todo.append(f"bank_account for holding '{h.name}'")
-    print("\nWise balances: " + (", ".join(f"{c} -> {n}" for c, n in facts.wise.balances.items()) or "none"))
+    print("\nWise balance IDs: " + (", ".join(f"{i} -> {n}" for i, n in facts.wise.accounts.items()) or "none"))
+    print("Wise currency fallback: " + (", ".join(f"{c} -> {n}" for c, n in facts.wise.balances.items()) or "none"))
+    if not facts.wise.accounts:
+        todo.append("[wise.accounts]: map each Wise balance ID (from the statement file names) to a holding")
     print(f"Wise rules: {len(facts.wise.rules)}")
     if todo:
         print(f"\nStill missing ({len(todo)}):")

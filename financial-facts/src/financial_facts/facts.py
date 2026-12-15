@@ -80,7 +80,8 @@ class WiseFacts:
     conversion_category: str = "Mellemregning"
     auto_voucher: bool = True
     highlight_uncategorised: str = "FFF2CC"
-    balances: dict[str, str] = field(default_factory=dict)  # currency -> holding name
+    accounts: dict[str, str] = field(default_factory=dict)  # Wise balance ID -> holding name
+    balances: dict[str, str] = field(default_factory=dict)  # currency -> holding name (fallback only)
     type_labels: dict[str, str] = field(default_factory=dict)
     rules: list[WiseRule] = field(default_factory=list)
 
@@ -111,8 +112,12 @@ class Facts:
     def holding(self, name: str) -> HoldingFact | None:
         return next((h for h in self.holdings if norm(h.name) == norm(name)), None)
 
-    def wise_holding(self, currency: str) -> HoldingFact | None:
-        name = self.wise.balances.get(currency.upper())
+    def wise_holding(self, account_id: str = "", currency: str = "") -> HoldingFact | None:
+        """Holding for a Wise balance: by balance ID; by currency only when the ID is unknown."""
+        if account_id:
+            name = self.wise.accounts.get(str(account_id))
+        else:
+            name = self.wise.balances.get(currency.upper())
         return self.holding(name) if name else None
 
 
@@ -223,6 +228,7 @@ def _build(data: dict, directory: Path) -> Facts:
         conversion_category=w.get("conversion_category", "Mellemregning"),
         auto_voucher=bool(w.get("auto_voucher", True)),
         highlight_uncategorised=w.get("highlight_uncategorised", "FFF2CC"),
+        accounts={str(k): v for k, v in w.get("accounts", {}).items()},
         balances={k.upper(): v for k, v in w.get("balances", {}).items()},
         type_labels={k: w.get("type_labels", {}).get(k, "Wise") for k in WISE_KINDS},
     )
@@ -267,6 +273,11 @@ def _cross_check(facts: Facts) -> None:
             problems.append(f"wise.balances.{currency} refers to unknown holding '{holding}'")
         elif h.currency != currency:
             problems.append(f"wise.balances.{currency} -> holding '{holding}' has currency {h.currency}")
+    for account_id, holding in facts.wise.accounts.items():
+        if not account_id.isdigit():
+            problems.append(f"wise.accounts: balance ID '{account_id}' should be a number (from the statement file name)")
+        if facts.holding(holding) is None:
+            problems.append(f"wise.accounts.{account_id} refers to unknown holding '{holding}'")
     names = [norm(h.name) for h in facts.holdings]
     if len(names) != len(set(names)):
         problems.append("holding names must be unique")

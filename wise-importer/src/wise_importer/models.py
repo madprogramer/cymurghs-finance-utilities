@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from financial_facts.normalize import parse_number_text
 
@@ -37,6 +38,7 @@ class WiseTransaction:
 @dataclass
 class Statement:
     currency: str
+    account_id: str = ""  # Wise balance ID (from the file name)
     transactions: list[WiseTransaction] = field(default_factory=list)
     period_start: date | None = None
     period_end: date | None = None
@@ -45,6 +47,22 @@ class Statement:
     source: str = ""
     problems: list[str] = field(default_factory=list)
     empty: bool = False  # valid statement without transactions in the period
+
+
+# Wise file names: statement_157561168_DKK_2026-04-11_2026-12-15.xlsx  (balance ID, currency, period)
+FILENAME_RE = re.compile(r"statement_(?P<id>\d+)_(?P<cur>[A-Z]{3})_(?P<start>\d{4}-\d{2}-\d{2})_(?P<end>\d{4}-\d{2}-\d{2})")
+
+
+def apply_filename(st: Statement, path: Path) -> Statement:
+    """Take the balance ID from Wise's file name; currency/period too when the content doesn't tell."""
+    if m := FILENAME_RE.search(path.stem):
+        st.account_id = m["id"]
+        if st.currency and st.currency != m["cur"]:
+            st.problems.append(f"File name says {m['cur']} but the statement contains {st.currency}.")
+        st.currency = st.currency or m["cur"]
+        st.period_start = st.period_start or date.fromisoformat(m["start"])
+        st.period_end = st.period_end or date.fromisoformat(m["end"])
+    return st
 
 
 _DESCRIPTIONS = [

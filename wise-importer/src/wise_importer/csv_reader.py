@@ -10,7 +10,6 @@ any extra columns don't matter. Known columns (Wise may add more):
 from __future__ import annotations
 
 import csv
-import re
 from collections.abc import Iterable
 from datetime import date, datetime
 from decimal import Decimal
@@ -18,7 +17,7 @@ from pathlib import Path
 
 from financial_facts.normalize import cell_text, is_blank, norm, number_to_decimal, parse_date_text, parse_number_text
 
-from .models import Statement, WiseTransaction, check_running_balance, classify
+from .models import Statement, WiseTransaction, apply_filename, check_running_balance, classify
 
 ALIASES = {
     "id": ["transferwise id", "wise id", "id", "transaction id"],
@@ -42,18 +41,6 @@ ALIASES = {
 DETAILS_KINDS = (("CONVERSION", "conversion"), ("EXCHANGE", "conversion"), ("FEE", "fee"), ("CARD", "card"))
 REQUIRED = ("id", "date", "amount")
 DATE_FORMATS = ("%d-%m-%Y", "%Y-%m-%d", "%d/%m/%Y", "%d.%m.%Y")
-# Wise file names: statement_157561168_DKK_2026-04-11_2026-12-15.xlsx
-FILENAME_RE = re.compile(r"_([A-Z]{3})_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})")
-
-
-def _from_filename(st: Statement, path: Path) -> Statement:
-    """Fill currency/period from Wise's file name when the content doesn't tell."""
-    if m := FILENAME_RE.search(path.stem):
-        st.currency = st.currency or m[1]
-        st.period_start = st.period_start or date.fromisoformat(m[2])
-        st.period_end = st.period_end or date.fromisoformat(m[3])
-    return st
-
 
 def parse_csv(path: Path, date_formats: tuple[str, ...] = DATE_FORMATS) -> Statement:
     with open(path, newline="", encoding="utf-8-sig") as fh:
@@ -63,7 +50,7 @@ def parse_csv(path: Path, date_formats: tuple[str, ...] = DATE_FORMATS) -> State
         rows = list(csv.reader(fh, dialect=dialect))
     if not rows:
         return Statement(currency="", source=path.name, problems=["Empty CSV file."])
-    return _from_filename(
+    return apply_filename(
         parse_table(rows[0], ((i, r) for i, r in enumerate(rows[1:], start=2)), path.name, date_formats), path)
 
 
@@ -84,7 +71,7 @@ def parse_xlsx(path: Path, date_formats: tuple[str, ...] = DATE_FORMATS) -> Stat
                 names = {norm(v) for v in header if not is_blank(v)}
                 if all(any(a in names for a in ALIASES[k]) for k in REQUIRED):
                     data = ((h + 1 + i, r) for i, r in enumerate(rows[h + 1:], start=1))
-                    return _from_filename(parse_table(list(header), data, path.name, date_formats), path)
+                    return apply_filename(parse_table(list(header), data, path.name, date_formats), path)
     finally:
         wb.close()
     return Statement(currency="", source=path.name,

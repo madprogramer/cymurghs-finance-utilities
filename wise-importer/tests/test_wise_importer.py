@@ -10,6 +10,7 @@ from openpyxl import load_workbook
 
 from wise_importer.cli import main
 from wise_importer.csv_reader import parse_csv, parse_xlsx
+from wise_importer.models import apply_filename
 from wise_importer.pdf import parse_lines
 from wise_importer.workbook import shift_formula
 
@@ -45,6 +46,7 @@ def facts_dir(tmp_path: Path) -> Path:
         encoding="utf-8")
     (d / "wise.toml").write_text(
         '[wise]\nfee_category = "Gebyrer"\nconversion_category = "Mellemregning"\n'
+        '[wise.accounts]\n155658818 = "Wise TRY"\n'
         '[wise.balances]\nTRY = "Wise TRY"\n'
         '[[wise.rules]]\nmatch = "openai"\ncategory = "AI udgifter"\n'
         '[[wise.rules]]\nmatch = "bitaksi|taxi"\ncategory = "7466 Transport"\n'
@@ -161,7 +163,7 @@ def test_parse_wise_xlsx_with_wrong_dimension(tmp_path):
 def test_parse_empty_wise_xlsx(tmp_path):
     p = _wise_style_xlsx(tmp_path / "statement_157561168_DKK_2026-04-11_2026-12-15.xlsx", [])
     st = parse_xlsx(p)
-    assert st.empty and st.problems == [] and st.currency == "DKK"
+    assert st.empty and st.problems == [] and st.currency == "DKK" and st.account_id == "157561168"
     assert st.period_start == date(2026, 4, 11)
 
 
@@ -200,6 +202,15 @@ def test_update_workbook(tmp_path, facts_dir, monkeypatch):
     # Totals moved down and extended
     assert ws.cell(11, 3).value == "I alt" and ws.cell(11, 7).value == "=SUM(G3:G9)"
     assert ws.cell(12, 7).value == "=G11-H11"
+
+    # Balance IDs from Wise's file names decide the sheet; unknown IDs are refused
+    for name, expected in (("statement_155658818_TRY_2026-02-01_2026-02-28.pdf", 0),
+                           ("statement_999_TRY_2026-02-01_2026-02-28.pdf", 1)):
+        named = tmp_path / name
+        named.write_text("placeholder", encoding="utf-8")
+        monkeypatch.setattr("wise_importer.cli.parse_pdf", lambda path, fmts: apply_filename(
+            parse_lines(STATEMENT_LINES, path.name), path))
+        assert main(["update", str(named), "-w", str(wb_path), "--dry-run"]) == expected
 
     # Running again adds nothing (Wise IDs are recognised)
     out2 = tmp_path / "out2.xlsx"

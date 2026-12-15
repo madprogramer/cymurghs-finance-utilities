@@ -27,3 +27,15 @@ def test_inconsistent_facts_are_rejected(tmp_path):
 def test_rates():
     assert base_per_unit(Decimal("14.02"), "base_per_100_units") == Decimal("0.1402")
     assert rate_in_quote(Decimal("2000"), Decimal("10500"), "base_per_100_units") == Decimal("19.0476")
+
+
+def test_wise_accounts_by_balance_id(tmp_path):
+    d = tmp_path / "facts"
+    shutil.copytree(PACKAGE_FACTS, d)
+    wise = d / "wise.toml"
+    wise.write_text(wise.read_text(encoding="utf-8").replace("[wise.accounts]\n", '[wise.accounts]\n155658818 = "Bank TRY"\n'),
+                    encoding="utf-8")
+    facts = load_facts(d)
+    assert facts.wise_holding("155658818", "TRY").name == "Bank TRY"
+    assert facts.wise_holding("999", "TRY") is None  # an unknown ID never falls back to the currency
+    assert facts.wise_holding("", "TRY").name == "Bank TRY"  # no ID at all: currency fallback

@@ -23,7 +23,7 @@ from pathlib import Path
 
 from financial_facts.normalize import parse_number_text
 
-from .models import Statement, WiseTransaction, check_running_balance, classify
+from .models import Statement, WiseTransaction, apply_filename, check_running_balance, classify
 
 ID_RE = re.compile(r"Transaction(?: ID)?:\s*([A-Z][A-Z_]*-[\w-]+)")
 DATE_RE = re.compile(r"\b(\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|"
@@ -53,7 +53,7 @@ def extract_lines(path: Path) -> list[str]:
 
 
 def parse_pdf(path: Path, date_formats: tuple[str, ...] = DATE_FORMATS) -> Statement:
-    return parse_lines(extract_lines(path), source=path.name, date_formats=date_formats)
+    return apply_filename(parse_lines(extract_lines(path), source=path.name, date_formats=date_formats), path)
 
 
 def _date(text: str, formats: tuple[str, ...]) -> date | None:

@@ -40,7 +40,8 @@ def _parse(path: Path, facts) -> Statement:
 def _print_statement(st: Statement, facts, verbose: bool = True) -> None:
     period = (f"{st.period_start:%d-%m-%Y} → {st.period_end:%d-%m-%Y}"
               if st.period_start and st.period_end else "period unknown")
-    print(f"\n== {st.source}: {st.currency or '???'} · {period} · {len(st.transactions)} transactions")
+    balance = f"balance {st.account_id}" if st.account_id else "balance ID unknown"
+    print(f"\n== {st.source}: {st.currency or '???'} · {balance} · {period} · {len(st.transactions)} transactions")
     if st.empty:
         print("   No transactions in this statement.")
     if st.opening_balance is not None or st.closing_balance is not None:
@@ -100,11 +101,26 @@ def cmd_update(args) -> int:
         if args.sheet:
             sheet = args.sheet
         else:
-            holding = facts.wise_holding(st.currency)
-            ledger = next((l for l in ledgers if holding and l.configured and l.holding.name == holding.name), None)
+            holding = facts.wise_holding(st.account_id, st.currency)
+            if holding is None:
+                if st.account_id:
+                    print(f"   Wise balance {st.account_id} ({st.currency}) is not mapped. Add it to financial-facts "
+                          f"(wise.toml):\n       [wise.accounts]\n       {st.account_id} = \"<holding name>\"")
+                else:
+                    print(f"   No balance ID in the file name and no [wise.balances] fallback for {st.currency}. "
+                          "Keep Wise's original file name, or use --sheet.")
+                failed = True
+                continue
+            if not st.account_id:
+                print(f"   NOTE: no balance ID in the file name; matched by currency {st.currency} -> {holding.name}")
+            if st.currency and holding.currency != st.currency:
+                print(f"   Balance {st.account_id} is {st.currency} but holding '{holding.name}' is {holding.currency}.")
+                failed = True
+                continue
+            ledger = next((l for l in ledgers if l.configured and l.holding.name == holding.name), None)
             if ledger is None:
-                print(f"   No sheet for {st.currency}: add it to [wise.balances] in financial-facts (wise.toml) "
-                      "and make sure the holding's sheet exists, or use --sheet.")
+                print(f"   Holding '{holding.name}' has no sheet in {workbook.name} (sheet pattern "
+                      f"'{holding.sheet}'), or use --sheet.")
                 failed = True
                 continue
             sheet = ledger.sheet

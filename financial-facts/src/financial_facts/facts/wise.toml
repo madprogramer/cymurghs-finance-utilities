@@ -6,8 +6,15 @@ conversion_category = "Mellemregning" # currency conversions between our own Wis
 auto_voucher = true                   # number new rows with the next free Bilag number
 highlight_uncategorised = "FFF2CC"    # fill colour for rows that still need a category
 
-# Statement currency -> holding name (holdings.toml) whose sheet receives the transactions
-# TODO: map each Wise balance we have.
+# Wise groups transactions per balance (one per currency). Each balance has an ID, which
+# appears in the statement file name: statement_<ID>_<CUR>_<from>_<to>.xlsx/.csv/.pdf
+# Map each balance ID to the holding (holdings.toml) whose sheet receives its transactions.
+# The holding's currency must match the statement's currency.
+# TODO: add our balances, e.g.  155658818 = "Bank TRY"
+[wise.accounts]
+
+# Fallback ONLY for statements whose file name has no balance ID (e.g. renamed files):
+# statement currency -> holding name.
 [wise.balances]
 TRY = "Bank TRY"
 

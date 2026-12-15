@@ -36,8 +36,13 @@ the highlighted rows and run `economic-import validate`.
 
 1. **Parses** each statement, sorts it by date and checks every amount against Wise's
    running balance. If a transaction is missing or misread, nothing is written (unless `--force`).
-2. **Finds the target sheet** with `[wise.balances]` in `financial-facts/…/wise.toml`
-   (statement currency → holding → sheet), or with `--sheet`.
+2. **Finds the target sheet by Wise balance ID.** Wise groups transactions per balance
+   (one per currency). The balance ID is in the statement file name:
+   `statement_<ID>_<CUR>_<from>_<to>.xlsx`. `[wise.accounts]` in `financial-facts/…/wise.toml`
+   maps each ID to a holding (sheet), and the holding's currency must match the statement's.
+   An unmapped ID stops the import and shows the exact line to add. Keep Wise's file names:
+   `[wise.balances]` (by currency) is only a fallback for files without an ID. `--sheet`
+   overrides everything.
 3. **Skips duplicates.** It skips transactions whose Wise ID is already in the sheet. The ID
    is stored as a note on the Forklaring cell. Older rows without a note are matched by
    date and amount. It also skips dates outside the sheet's `Regnskabsår`.
