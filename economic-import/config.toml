@@ -1,0 +1,77 @@
+# economic-import configuration
+# Copy to config.toml and fill in the REAL account numbers from our e-conomic chart of accounts
+# (e-conomic: Regnskab › Kontoplan). All numbers below are PLACEHOLDERS.
+
+base_currency = "DKK"
+
+# Largest allowed rounding difference when checking that a row balances
+tolerance = 0.01
+
+# Warn if an exchange rate differs more than this % from the median rate of the sheet
+rate_outlier_percent = 20
+
+# Columns that are informational only and must never be posted (matched case-insensitively,
+# surrounding spaces and a trailing "?" are ignored)
+ignore_columns = ["TRY"]
+
+# --------------------------------------------------------------------------------------------
+# Category column header (row above Ind/Ud)  ->  e-conomic account number.
+# A category with both Ind and Ud columns uses the same account. Ind is posted as a credit
+# and Ud as a debit.
+# --------------------------------------------------------------------------------------------
+[accounts]
+"Gebyrer"                  = 9999  # PLACEHOLDER: bank fees
+"Mellemregning"            = 9999  # PLACEHOLDER: clearing account between our own holdings
+"AI udgifter"              = 9999  # PLACEHOLDER
+"Forening Kontingenter"    = 9999  # PLACEHOLDER: membership fees (income)
+"7466 Udgifter Eventuelle" = 9999  # PLACEHOLDER
+"7466 ROBOT"               = 9999  # PLACEHOLDER
+"7466 Ekvipering"          = 9999  # PLACEHOLDER
+"7466 Indkvartering"       = 9999  # PLACEHOLDER
+"7466 Transport"           = 9999  # PLACEHOLDER
+"7466 Udgifter Digitalt"   = 9999  # PLACEHOLDER
+"Diverse udgifter"         = 9999  # PLACEHOLDER
+
+# --------------------------------------------------------------------------------------------
+# Holdings: one entry per ledger sheet (bank account / currency balance).
+#   sheet         sheet name, wildcards allowed ("Bank*")
+#   file          optional workbook file name pattern (default "*")
+#   currency      currency of the amounts in this sheet
+#   bank_account  e-conomic account for this bank/holding (the Modkonto)
+#   bank_column   header of the Ind/Ud columns representing the holding itself (default "Bank")
+#   rate_column   header of the exchange-rate column (default: auto-detect "rate"/"kurs")
+#   rate_quote    "base_per_unit"  = DKK per 1 unit of currency (e.g. 0.19 for TRY)
+#                 "units_per_base" = units of currency per 1 DKK (e.g. 5.3 for TRY)
+#   [holdings.accounts]  optional per-holding overrides of [accounts]
+# --------------------------------------------------------------------------------------------
+[[holdings]]
+name = "Cymurghs, DKK"
+sheet = "CYMURGHS-DKK"
+currency = "DKK"
+bank_account = 9998  # PLACEHOLDER
+
+[[holdings]]
+name = "FRC7466 Budget, TRY (Årlig)"
+sheet = "CYMURGHS-TRY"
+currency = "TRY"
+bank_account = 9997  # PLACEHOLDER
+rate_column = "Market Rate TRY/DKK"
+rate_quote = "base_per_unit"
+
+[[holdings]]
+name = "Cymurghs, TRY"
+sheet = "CYMURGHS-TRY"
+currency = "TRY"
+bank_account = 9996  # PLACEHOLDER
+rate_column = "Market Rate TRY/DKK"
+rate_quote = "base_per_unit"
+
+# --------------------------------------------------------------------------------------------
+# Output format of the import file. Match these settings in e-conomic's import dialog.
+# --------------------------------------------------------------------------------------------
+[export]
+delimiter = ";"
+decimal_separator = ","
+date_format = "%d-%m-%Y"
+encoding = "utf-8-sig"
+rate_per_100 = true  # "Kurs" column = DKK per 100 units (Danish convention)
