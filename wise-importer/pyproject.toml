@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wise-importer"
+version = "0.1.0"
+description = "Read Wise statements (PDF/CSV) and add the transactions to cymurghs7466 Excel ledger sheets."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["openpyxl>=3.1", "pdfplumber>=0.11", "financial-facts", "economic-import"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+wise-importer = "wise_importer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
