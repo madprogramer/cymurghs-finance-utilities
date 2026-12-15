@@ -13,6 +13,7 @@ A blank category cell above an Ind/Ud cell inherits the category to its left
 
 from __future__ import annotations
 
+
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -40,19 +41,7 @@ from .normalize import (
 DATE, TYPE, TEXT, VOUCHER = "date", "type", "text", "voucher"
 BANK, CATEGORY, RATE, INFO = "bank", "category", "rate", "info"
 
-FIXED_HEADERS = {
-    "dato": DATE, "date": DATE,
-    "type": TYPE,
-    "forklaring": TEXT, "tekst": TEXT, "beskrivelse": TEXT, "text": TEXT, "description": TEXT,
-    "bilag": VOUCHER, "billag": VOUCHER, "bilagsnr": VOUCHER, "bilagsnr.": VOUCHER,
-    "bilag nr": VOUCHER, "bilag nr.": VOUCHER, "voucher": VOUCHER,
-}
-DIRECTIONS = {"ind": "ind", "ud": "ud"}
-
-FISCAL_YEAR_RE = re.compile(r"^regnskabs(år|aar|ar)$")
-OPENING_RE = re.compile(r"\b(primo|overført|overfort|opening|åbningssaldo|startsaldo|fra sidste år)\b")
-TOTAL_RE = re.compile(r"\b(i alt|ialt|total|totaler|sum|summer|saldo|balance|ultimo|resultat)\b")
-AUTO_RATE_RE = re.compile(r"\b(rate|kurs|valutakurs)\b")
+# Header names, row labels etc. come from the shared facts (financial-facts/…/ledger.toml)
 
 # Data rows, opening balance rows, and totals/balance rows at the bottom
 DATA, OPENING, FOOTER = "data", "opening", "footer"
@@ -119,6 +108,7 @@ class Ledger:
     fixed: dict[str, int] = field(default_factory=dict)  # role -> column index
     missing_cached_values: bool = False
     base_currency: str = "DKK"
+    date_formats: tuple[str, ...] = ()
 
     def add(self, severity: Severity, code: str, message: str, *, row: int | None = None,
             column: int | None = None) -> None:
@@ -174,7 +164,7 @@ def read_workbook(path: Path, config: Config) -> tuple[list[Ledger], list[str]]:
     try:
         for ws in wb_values.worksheets:
             wf = wb_formulas[ws.title]
-            header_row = _find_header_row(ws, config.header_search_rows)
+            header_row = _find_header_row(ws, config.header_search_rows, config.facts.ledger.fixed_headers)
             if header_row is None:
                 skipped.append(ws.title)
                 continue
@@ -187,6 +177,7 @@ def read_workbook(path: Path, config: Config) -> tuple[list[Ledger], list[str]]:
                 configured=configured,
                 header_row=header_row,
                 base_currency=config.base_currency,
+                date_formats=config.facts.sheet_date_formats,
             )
             _parse(ledger, ws, wf, config)
             if ws.sheet_state != "visible":
@@ -198,10 +189,10 @@ def read_workbook(path: Path, config: Config) -> tuple[list[Ledger], list[str]]:
     return ledgers, skipped
 
 
-def _find_header_row(ws, max_rows: int) -> int | None:
+def _find_header_row(ws, max_rows: int, fixed: dict[str, str]) -> int | None:
     for r in range(1, min(ws.max_row, max_rows) + 1):
         for c in range(1, ws.max_column + 1):
-            if FIXED_HEADERS.get(norm(ws.cell(r, c).value)) == DATE:
+            if fixed.get(norm(ws.cell(r, c).value)) == DATE:
                 return r
     return None
 
@@ -218,6 +209,7 @@ def _to_year(value: object) -> int | None:
 
 def _parse(ledger: Ledger, ws, wf, config: Config) -> None:
     h = ledger.header_row
+    vocab = config.facts.ledger
     max_col = ws.max_column
     holding = ledger.holding
 
@@ -225,7 +217,7 @@ def _parse(ledger: Ledger, ws, wf, config: Config) -> None:
     skip_cells: set[tuple[int, int]] = set()
     for r in range(1, h):
         for c in range(1, max_col + 1):
-            if FISCAL_YEAR_RE.match(norm(ws.cell(r, c).value)):
+            if norm(ws.cell(r, c).value) in vocab.fiscal_year_labels:
                 skip_cells.add((r, c))
                 for c2 in range(c + 1, max_col + 1):
                     v = ws.cell(r, c2).value
@@ -239,7 +231,7 @@ def _parse(ledger: Ledger, ws, wf, config: Config) -> None:
 
     # --- Fixed columns (Dato, Type, Forklaring, Bilag) ---
     for c in range(1, max_col + 1):
-        role = FIXED_HEADERS.get(norm(ws.cell(h, c).value))
+        role = vocab.fixed_headers.get(norm(ws.cell(h, c).value))
         if role and role not in ledger.fixed:
             ledger.fixed[role] = c
     for role, header in ((TEXT, "Forklaring"), (VOUCHER, "Bilag")):
@@ -258,7 +250,7 @@ def _parse(ledger: Ledger, ws, wf, config: Config) -> None:
             continue
         top = ws.cell(h - 1, c).value if h > 1 and (h - 1, c) not in skip_cells else None
         sub = ws.cell(h, c).value
-        direction = DIRECTIONS.get(norm(sub))
+        direction = vocab.directions.get(norm(sub))
         category = cell_text(top)
         if not category and not direction and not is_blank(sub):
             category = cell_text(sub)  # e.g. "Kurs" typed in the lower header row
@@ -275,7 +267,7 @@ def _parse(ledger: Ledger, ws, wf, config: Config) -> None:
             role = INFO
         elif direction and key == bank_name:
             role = BANK
-        elif not direction and (key == rate_name if rate_name else bool(AUTO_RATE_RE.search(key))):
+        elif not direction and (key == rate_name if rate_name else bool(vocab.rate_re.search(key))):
             role = RATE
         elif direction:
             role = CATEGORY
@@ -287,10 +279,10 @@ def _parse(ledger: Ledger, ws, wf, config: Config) -> None:
         ledger.add(Severity.WARNING, "rate-column-missing",
                    f"Configured rate_column '{holding.rate_column}' not found in the header.")
 
-    _parse_rows(ledger, ws, wf)
+    _parse_rows(ledger, ws, wf, vocab)
 
 
-def _parse_rows(ledger: Ledger, ws, wf) -> None:
+def _parse_rows(ledger: Ledger, ws, wf, vocab) -> None:
     f = ledger.fixed
     posting = ledger.posting_columns
     rate_col = ledger.rate_column
@@ -322,9 +314,9 @@ def _parse_rows(ledger: Ledger, ws, wf) -> None:
 
         if in_footer and not has_date:
             kind = FOOTER
-        elif not has_date and (OPENING_RE.search(label) or (not seen_data and TOTAL_RE.search(label))):
+        elif not has_date and (vocab.opening_re.search(label) or (not seen_data and vocab.total_re.search(label))):
             kind = OPENING
-        elif not has_date and seen_data and (TOTAL_RE.search(label) or has_sum):
+        elif not has_date and seen_data and (vocab.total_re.search(label) or has_sum):
             kind = FOOTER
             in_footer = True
         else:
@@ -379,7 +371,7 @@ def _read_date(ledger: Ledger, r: int, c: int, raw: object) -> date | None:
                    row=r, column=c)
         return d.date() if isinstance(d, datetime) else d
     if isinstance(raw, str):
-        d = parse_date_text(raw)
+        d = parse_date_text(raw, ledger.date_formats)
         if d:
             ledger.add(Severity.WARNING, "date-as-text",
                        f"Date is stored as text ('{raw}'); read as {d:%d-%m-%Y}. Format the cell as a date.",

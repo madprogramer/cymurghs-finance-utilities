@@ -1,4 +1,10 @@
-"""Configuration: account mapping, holdings (sheet -> bank account/currency) and export format."""
+"""Configuration for economic-import.
+
+Defaults come from the shared facts (financial-facts): base currency, ledger vocabulary,
+category -> account mapping and holdings. An optional config.toml can override them:
+  * [accounts] or [[holdings]] in config.toml REPLACE the facts' accounts/holdings entirely
+  * [export], tolerance, rate_outlier_percent, ignore_columns are economic-import specific
+"""
 
 from __future__ import annotations
 
@@ -8,9 +14,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
-from .normalize import norm
+from financial_facts import RATE_QUOTES, Facts, load_facts
 
-RATE_QUOTES = ("base_per_100_units", "base_per_unit", "units_per_base")
+from .normalize import norm
 
 
 class ConfigError(Exception):
@@ -49,6 +55,7 @@ class Holding:
 
 @dataclass
 class Config:
+    facts: Facts
     base_currency: str = "DKK"
     tolerance: Decimal = Decimal("0.01")
     rate_outlier_percent: Decimal = Decimal("20")
@@ -66,13 +73,28 @@ class Config:
         return None
 
     def default_holding(self, sheet_name: str) -> Holding:
-        return Holding(sheet=sheet_name, name=sheet_name, currency=self.base_currency)
+        return Holding(sheet=sheet_name, name=sheet_name, currency=self.base_currency,
+                       bank_column=self.facts.ledger.bank_column)
 
     def account_for(self, holding: Holding, category: str) -> int | None:
         key = norm(category)
         if key in holding.accounts:
             return holding.accounts[key]
         return self.accounts.get(key)
+
+
+def config_from_facts(facts: Facts) -> Config:
+    return Config(
+        facts=facts,
+        base_currency=facts.base_currency,
+        accounts={key: c.account for key, c in facts.categories.items() if c.account is not None},
+        ignore_columns=list(facts.ledger.info_columns),
+        holdings=[
+            Holding(sheet=h.sheet, file=h.file, name=h.name, currency=h.currency, bank_column=h.bank_column,
+                    bank_account=h.bank_account, rate_column=h.rate_column, rate_quote=h.rate_quote)
+            for h in facts.holdings
+        ],
+    )
 
 
 def _accounts(raw: object, where: str) -> dict[str, int]:
@@ -92,9 +114,11 @@ def _str_list(raw: object, where: str) -> list[str]:
     return list(raw)
 
 
-def load_config(path: Path | None) -> Config:
+def load_config(path: Path | None, facts: Facts | None = None) -> Config:
+    facts = facts or load_facts()
+    cfg = config_from_facts(facts)
     if path is None:
-        return Config()
+        return cfg
     try:
         with open(path, "rb") as fh:
             data = tomllib.load(fh)
@@ -103,15 +127,16 @@ def load_config(path: Path | None) -> Config:
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"Invalid TOML in {path}: {exc}") from None
 
-    cfg = Config(source=path)
+    cfg.source = path
     cfg.base_currency = str(data.get("base_currency", cfg.base_currency)).upper()
     if "tolerance" in data:
         cfg.tolerance = Decimal(str(data["tolerance"]))
     if "rate_outlier_percent" in data:
         cfg.rate_outlier_percent = Decimal(str(data["rate_outlier_percent"]))
     cfg.header_search_rows = int(data.get("header_search_rows", cfg.header_search_rows))
-    cfg.accounts = _accounts(data.get("accounts", {}), "[accounts]")
-    cfg.ignore_columns = _str_list(data.get("ignore_columns", []), "ignore_columns")
+    if "accounts" in data:
+        cfg.accounts = _accounts(data["accounts"], "[accounts]")
+    cfg.ignore_columns += _str_list(data.get("ignore_columns", []), "ignore_columns")
 
     exp = data.get("export", {})
     cfg.export = ExportSettings(
@@ -122,11 +147,15 @@ def load_config(path: Path | None) -> Config:
         rate_per_100=bool(exp.get("rate_per_100", True)),
     )
 
+    if "holdings" in data:
+        cfg.holdings = []
     for i, raw in enumerate(data.get("holdings", []), start=1):
         where = f"[[holdings]] #{i}"
         if "sheet" not in raw:
             raise ConfigError(f"{where}: 'sheet' is required (sheet name or pattern like 'Bank*')")
-        quote = raw.get("rate_quote", "base_per_100_units")
+        currency = str(raw.get("currency", cfg.base_currency)).upper()
+        cur = facts.currency(currency)
+        quote = raw.get("rate_quote", cur.rate_quote)
         if quote not in RATE_QUOTES:
             raise ConfigError(f"{where}: rate_quote must be one of {RATE_QUOTES}")
         account = raw.get("bank_account")
@@ -137,10 +166,10 @@ def load_config(path: Path | None) -> Config:
                 sheet=raw["sheet"],
                 file=raw.get("file", "*"),
                 name=raw.get("name", raw["sheet"]),
-                currency=str(raw.get("currency", cfg.base_currency)).upper(),
-                bank_column=raw.get("bank_column", "Bank"),
+                currency=currency,
+                bank_column=raw.get("bank_column", facts.ledger.bank_column),
                 bank_account=account,
-                rate_column=raw.get("rate_column"),
+                rate_column=raw.get("rate_column", cur.rate_column),
                 rate_quote=quote,
                 accounts=_accounts(raw.get("accounts", {}), f"{where}.accounts"),
                 ignore_columns=_str_list(raw.get("ignore_columns", []), f"{where}.ignore_columns"),

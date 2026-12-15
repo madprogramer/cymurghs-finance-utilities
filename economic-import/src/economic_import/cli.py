@@ -9,6 +9,7 @@ from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
 
+from financial_facts import FactsError
 from openpyxl.utils import get_column_letter
 
 from . import __version__
@@ -31,7 +32,7 @@ def _load(args) -> tuple[Config, list[Ledger], list[Issue]]:
     if path:
         print(f"Config: {path}")
     else:
-        print("Config: none (structure checks only; use --config to add account mapping)")
+        print(f"Config: financial-facts ({config.facts.source})")
 
     ledgers: list[Ledger] = []
     general: list[Issue] = []
@@ -144,8 +145,9 @@ def cmd_validate(args) -> int:
 
 def cmd_export(args) -> int:
     config, ledgers, general = _load(args)
-    if config.source is None:
-        print("export needs a config with account mappings (--config).", file=sys.stderr)
+    if not config.accounts:
+        print("No account numbers known yet: fill in 'account' in financial-facts (accounts.toml) "
+              "or [accounts] in a config file.", file=sys.stderr)
         return 2
     counts = _print_report(ledgers, general, Severity.INFO if args.verbose else Severity.WARNING)
     if counts[Severity.ERROR] and not args.force:
@@ -231,6 +233,6 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
-    except ConfigError as exc:
+    except (ConfigError, FactsError) as exc:
         print(f"Config error: {exc}", file=sys.stderr)
         return 2

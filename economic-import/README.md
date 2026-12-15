@@ -20,15 +20,15 @@ Everything runs locally. Workbooks are only read, never modified.
 
 ## Setup
 
-Requires Python 3.11+.
+Requires Python 3.11+. Install it together with the shared facts (see the root README for
+the shared virtual environment):
 
 ```bash
-cd economic-import
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-cp config.example.toml config.toml   # then fill in the real e-conomic account numbers
+pip install -e financial-facts -e "economic-import[dev]"
 ```
+
+Account numbers, holdings, currencies and the sheet vocabulary come from
+[`financial-facts`](../financial-facts/README.md). Fill them in there, not here.
 
 Download the Google Sheet as `.xlsx` (File › Download › Microsoft Excel). Old `.xls` files
 must be re-saved as `.xlsx`.
@@ -46,7 +46,7 @@ economic-import validate Regnskab2026.xlsx Wise.xlsx -v --report issues.csv
 economic-import export Regnskab2026.xlsx Wise.xlsx -o output/
 ```
 
-`config.toml` in the current folder is used automatically. You can also pass `-c path/to/config.toml`.
+`config.toml` in the current folder is used automatically if present. You can also pass `-c path/to/config.toml`.
 The exit code is `1` when there are errors, so the tool can be used in scripts. Use `validate --strict`
 to fail on warnings too.
 
@@ -59,24 +59,18 @@ economic-import sample clean.xlsx --clean
 economic-import export clean.xlsx -c config.example.toml -o output/
 ```
 
-## Configuration (`config.toml`)
+## Configuration
 
-See [`config.example.toml`](config.example.toml) for all options. The essentials:
+The defaults come from **financial-facts**:
+- `accounts.toml`: category header → e-conomic account
+- `holdings.toml`: sheet → currency, bank account, rate column and convention
+- `ledger.toml`: header names, row labels, informational columns
+- `formats.toml`: base currency, date formats
 
-```toml
-[accounts]                      # category header -> e-conomic account number
-"Gebyrer" = 7220
-"7466 ROBOT" = 3620
-
-[[holdings]]                    # one per ledger sheet
-name = "Bank TRY"
-sheet = "Bank TRY"              # wildcards allowed, e.g. "Wise*"
-file = "*.xlsx"                 # optional workbook name pattern
-currency = "TRY"
-bank_account = 5830             # the holding's own account in e-conomic (Modkonto)
-rate_column = "Market Rate TRY/DKK"
-rate_quote = "base_per_100_units"  # 14.02 = DKK per 100 TRY (our sheets). Also: "base_per_unit", "units_per_base"
-```
+An optional `config.toml` ([example](config.example.toml)) can **override** them for a run.
+`[accounts]` or `[[holdings]]` there replace the facts' versions. Settings specific to
+economic-import live only in this file: `tolerance`, `rate_outlier_percent`, extra
+`ignore_columns` and `[export]` (CSV format).
 
 - Sheets that look like ledgers but match no holding are still validated. You get a
   warning, and they are not exported.
@@ -150,7 +144,7 @@ Compare this with the bank statement.
 
 ```
 economic-import/
-├── config.example.toml     # template: account mapping, holdings, export format
+├── config.example.toml     # optional overrides (demo accounts, export format)
 ├── pyproject.toml
 ├── src/economic_import/
 │   ├── cli.py              # inspect / validate / export / sample
@@ -158,7 +152,7 @@ economic-import/
 │   ├── reader.py           # sheet -> Ledger (header detection, row classification)
 │   ├── validate.py         # all checks + summary
 │   ├── export.py           # Ledger -> daybook lines -> CSV
-│   ├── normalize.py        # number/date/text parsing helpers
+│   ├── normalize.py        # re-export of financial_facts.normalize
 │   ├── issues.py
 │   └── sample.py           # sample workbook generator (demo + tests)
 └── tests/

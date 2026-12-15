@@ -20,6 +20,8 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from financial_facts import base_per_unit
+
 from .config import Config, ExportSettings
 from .issues import Severity
 from .reader import Ledger
@@ -84,10 +86,7 @@ def build_lines(ledger: Ledger, config: Config) -> list[JournalLine]:
 def _base_per_unit(ledger: Ledger, rate: Decimal | None) -> Decimal | None:
     if not ledger.is_foreign or rate is None or rate <= 0:
         return None
-    quote = ledger.holding.rate_quote
-    if quote == "base_per_100_units":  # e.g. 14.02 = 14.02 DKK per 100 TRY
-        return rate / 100
-    return rate if quote == "base_per_unit" else Decimal(1) / rate
+    return base_per_unit(rate, ledger.holding.rate_quote)
 
 
 def _num(value: Decimal, settings: ExportSettings, places: str = "0.01") -> str:

@@ -1,6 +1,12 @@
-# economic-import configuration
-# Copy to config.toml and fill in the REAL account numbers from our e-conomic chart of accounts
-# (e-conomic: Regnskab › Kontoplan). All numbers below are PLACEHOLDERS.
+# economic-import configuration (OPTIONAL)
+#
+# The real account numbers, holdings, currencies and sheet vocabulary live in the shared
+# facts: ../financial-facts/src/financial_facts/facts/*.toml. Edit them there.
+#
+# Use a config file only to OVERRIDE the facts, e.g. for a demo or a one-off run:
+#   * [accounts] / [[holdings]] here REPLACE the facts' accounts / holdings entirely
+#   * tolerance, rate_outlier_percent, ignore_columns and [export] are only set here
+# All account numbers below are PLACEHOLDERS for trying the tool with `economic-import sample`.
 
 base_currency = "DKK"
 
