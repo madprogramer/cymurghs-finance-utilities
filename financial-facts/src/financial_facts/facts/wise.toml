@@ -10,13 +10,18 @@ highlight_uncategorised = "FFF2CC"    # fill colour for rows that still need a c
 # appears in the statement file name: statement_<ID>_<CUR>_<from>_<to>.xlsx/.csv/.pdf
 # Map each balance ID to the holding (holdings.toml) whose sheet receives its transactions.
 # The holding's currency must match the statement's currency.
-# TODO: add our balances, e.g.  155658818 = "Bank TRY"
 [wise.accounts]
+155612158 = "CYMURGHS-TRY"
+163209743 = "CYMURGHS-USD"
+155612018 = "CYMURGHS-DKK"
+155612156 = "CYMURGHS-EUR"
+155658818 = "FRC7466-TRY"
+157561168 = "FRC7466-DKK"
 
 # Fallback ONLY for statements whose file name has no balance ID (e.g. renamed files):
-# statement currency -> holding name.
+# statement currency -> holding name. Left empty on purpose: we have two TRY and two DKK
+# sheets, so the currency alone cannot pick the right one.
 [wise.balances]
-TRY = "Bank TRY"
 
 # Value written in the "Type" column per Wise transaction kind
 [wise.type_labels]

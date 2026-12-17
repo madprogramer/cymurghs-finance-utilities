@@ -7,16 +7,54 @@
 #   bank_column   optional, default from ledger.toml ("Bank")
 #   rate_column / rate_quote  optional, default from the currency in formats.toml
 #
-# TODO: replace these examples with our real holdings and their e-conomic accounts.
+# Sheets of "Cymurghs Dernek Maliye 2026.xlsx". The Rapor-* sheets are reports, not holdings.
+# FRC7466-DKK and FRC7466-USD (Wise balances) have no sheet in the workbook yet.
+# TODO: fill in bank_account for each holding (e-conomic chart of accounts).
 
 [[holdings]]
-name = "Bank DKK"
-sheet = "Bank DKK"
+name = "CYMURGHS-TRY"
+sheet = "CYMURGHS-TRY"
+currency = "TRY"
+# bank_account =
+
+[[holdings]]
+name = "CYMURGHS-DKK"
+sheet = "CYMURGHS-DKK"
 currency = "DKK"
 # bank_account =
 
 [[holdings]]
-name = "Bank TRY"
-sheet = "Bank TRY"
+name = "CYMURGHS-EUR"
+sheet = "CYMURGHS-EUR"
+currency = "EUR"
+# bank_account =
+
+[[holdings]]
+name = "CYMURGHS-GBP"
+sheet = "CYMURGHS-GBP"
+currency = "GBP"
+# bank_account =
+
+[[holdings]]
+name = "CYMURGHS-USD"
+sheet = "CYMURGHS-USD"
+currency = "USD"
+# bank_account =
+
+[[holdings]]
+name = "FRC7466-TRY"
+sheet = "FRC7466-TRY"
 currency = "TRY"
+# bank_account =
+
+[[holdings]]
+name = "FRC7466-DKK"
+sheet = "FRC7466-DKK"
+currency = "DKK"
+# bank_account =
+
+[[holdings]]
+name = "CANSAT4143-DKK"
+sheet = "CANSAT4143-DKK"
+currency = "DKK"
 # bank_account =

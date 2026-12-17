@@ -33,9 +33,9 @@ def test_wise_accounts_by_balance_id(tmp_path):
     d = tmp_path / "facts"
     shutil.copytree(PACKAGE_FACTS, d)
     wise = d / "wise.toml"
-    wise.write_text(wise.read_text(encoding="utf-8").replace("[wise.accounts]\n", '[wise.accounts]\n155658818 = "Bank TRY"\n'),
+    wise.write_text(wise.read_text(encoding="utf-8").replace("[wise.balances]\n", '[wise.balances]\nTRY = "CYMURGHS-TRY"\n'),
                     encoding="utf-8")
     facts = load_facts(d)
-    assert facts.wise_holding("155658818", "TRY").name == "Bank TRY"
+    assert facts.wise_holding("155658818", "TRY").name == "FRC7466-TRY"
     assert facts.wise_holding("999", "TRY") is None  # an unknown ID never falls back to the currency
-    assert facts.wise_holding("", "TRY").name == "Bank TRY"  # no ID at all: currency fallback
+    assert facts.wise_holding("", "TRY").name == "CYMURGHS-TRY"  # no ID at all: currency fallback
