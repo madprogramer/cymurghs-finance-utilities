@@ -8,7 +8,7 @@ from economic_import.sample import build_sample
 from financial_facts import PACKAGE_FACTS, load_facts
 from openpyxl import load_workbook
 
-from wise_importer.cli import main
+from wise_importer.cli import expand_statements, main
 from wise_importer.csv_reader import parse_csv, parse_xlsx
 from wise_importer.models import apply_filename
 from wise_importer.pdf import parse_lines
@@ -216,3 +216,33 @@ def test_update_workbook(tmp_path, facts_dir, monkeypatch):
     out2 = tmp_path / "out2.xlsx"
     assert main(["update", str(stmt), "-w", str(out), "-o", str(out2)]) == 0
     assert not out2.exists()
+
+
+def test_expand_statement_folder(tmp_path):
+    batch = tmp_path / "batch"
+    batch.mkdir()
+    for name in ("b_TRY.xlsx", "a_DKK.csv", "c.pdf", "notes.txt", "~$b_TRY.xlsx", ".DS_Store"):
+        (batch / name).write_text("x", encoding="utf-8")
+    single = tmp_path / "single.csv"
+    single.write_text("x", encoding="utf-8")
+    found = expand_statements([batch, single, batch / "a_DKK.csv"])
+    assert [f.name for f in found] == ["a_DKK.csv", "b_TRY.xlsx", "c.pdf", "single.csv"]
+    assert [f.name for f in expand_statements([batch], (".pdf",))] == ["c.pdf"]
+
+
+def test_update_rejects_bad_workbook_path(tmp_path, capsys):
+    stmt = tmp_path / "s.csv"
+    stmt.write_text("x", encoding="utf-8")
+    for bad in ("", str(tmp_path), str(tmp_path / "missing.xlsx"), str(stmt)):
+        assert main(["update", str(stmt), "-w", bad, "--dry-run"]) == 2
+    err = capsys.readouterr().err
+    assert "empty" in err and "folder" in err and "not found" in err and ".xlsx/.xlsm" in err
+
+
+def test_shell_escaped_paths_are_accepted(tmp_path):
+    from wise_importer.cli import _unescape
+
+    real = tmp_path / "My Ledger 2026.xlsx"
+    real.write_text("x", encoding="utf-8")
+    assert _unescape(Path(str(tmp_path / "My\\ Ledger\\ 2026.xlsx"))) == real
+    assert _unescape(tmp_path / "missing.xlsx") == tmp_path / "missing.xlsx"

@@ -22,12 +22,21 @@ wise-importer parse statement_TRY_2026-02.pdf
 wise-importer update statement_TRY_2026-02.pdf -w Regnskab2026.xlsx --dry-run
 wise-importer update statement_TRY_2026-02.pdf statement_EUR_2026-02.csv statement_USD_2026-02.xlsx -w Regnskab2026.xlsx
 
+# Wise exports in batches: pass the (unzipped) folder instead of single files
+wise-importer parse statement_2026-04-11_2026-12-15_xlsx/
+wise-importer update statement_2026-04-11_2026-12-15_xlsx/ -w Regnskab2026.xlsx --dry-run
+
 # Or overwrite the workbook itself (a timestamped backup is made first)
 wise-importer update statement.pdf -w Regnskab2026.xlsx --in-place
 
 # PDF not understood? Show the raw text it contains
 wise-importer dump statement.pdf
 ```
+
+Any argument can be a file or a folder. A folder means every `.csv`, `.xlsx`, `.xlsm` and `.pdf`
+directly inside it (not in subfolders); hidden files and Excel lock files are skipped. Each
+statement goes to its own sheet by balance ID. If a folder contains both a PDF and a CSV/XLSX
+of the same statement, transactions with the same Wise ID are only added once.
 
 Then open the result in Excel or Google Sheets once (so the totals recalculate). Fill in
 the highlighted rows and run `economic-import validate`.

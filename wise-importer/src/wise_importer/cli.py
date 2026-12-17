@@ -27,6 +27,44 @@ from .workbook import update_sheet
 _RECALC_CODES = {"no-cached-value", "no-cached-totals"}
 
 
+STATEMENT_SUFFIXES = (".csv", ".xlsx", ".xlsm", ".pdf")
+
+
+def expand_statements(paths: list[Path], suffixes: tuple[str, ...] = STATEMENT_SUFFIXES) -> list[Path]:
+    """Files are used as given; a folder expands to the statements directly inside it (sorted).
+
+    Hidden files and Excel lock files (~$...) are ignored. Each file is used only once.
+    """
+    result: list[Path] = []
+    for path in paths:
+        path = _unescape(path)
+        if path.is_dir():
+            found = sorted(f for f in path.iterdir()
+                           if f.is_file() and f.suffix.lower() in suffixes and not f.name.startswith((".", "~$")))
+            if not found:
+                print(f"No statements ({', '.join(suffixes)}) in folder {path}")
+            result.extend(found)
+        elif _unescape(path).exists():
+            result.append(_unescape(path))
+        else:
+            raise SystemExit(f"Not found: {path}")
+    unique: list[Path] = []
+    for f in result:
+        if f.resolve() not in {u.resolve() for u in unique}:
+            unique.append(f)
+    return unique
+
+
+def _unescape(path: Path) -> Path:
+    """Accept shell-escaped paths pasted inside quotes ("My\\ File.xlsx") when the literal path doesn't exist."""
+    if not path.exists() and "\\" in str(path):
+        fixed = Path(str(path).replace("\\ ", " ").replace("\\(", "(").replace("\\)", ")"))
+        if fixed.exists():
+            print(f"Note: removed shell escapes from path -> {fixed}")
+            return fixed
+    return path
+
+
 def _parse(path: Path, facts) -> Statement:
     if path.suffix.lower() == ".pdf":
         return parse_pdf(path, facts.wise_date_formats)
@@ -57,7 +95,7 @@ def _print_statement(st: Statement, facts, verbose: bool = True) -> None:
 
 
 def cmd_dump(args) -> int:
-    for path in args.statements:
+    for path in expand_statements(args.statements, (".pdf",)):
         print(f"===== {path.name}")
         for no, line in enumerate(extract_lines(path), start=1):
             print(f"{no:4}: {line}")
@@ -67,7 +105,7 @@ def cmd_dump(args) -> int:
 def cmd_parse(args) -> int:
     facts = load_facts(args.facts)
     problems = 0
-    for path in args.statements:
+    for path in expand_statements(args.statements):
         st = _parse(path, facts)
         _print_statement(st, facts)
         problems += len(st.problems)
@@ -77,7 +115,20 @@ def cmd_parse(args) -> int:
 def cmd_update(args) -> int:
     facts = load_facts(args.facts)
     config = load_config(None, facts)
-    workbook: Path = args.workbook
+    workbook: Path = _unescape(args.workbook)
+    problem = None
+    if str(workbook) in ("", "."):
+        problem = "no workbook given (is the shell variable used for -w empty?)"
+    elif not workbook.exists():
+        problem = f"workbook not found: {workbook}"
+    elif workbook.is_dir():
+        problem = f"-w must be an Excel file, but {workbook} is a folder"
+    elif workbook.suffix.lower() not in (".xlsx", ".xlsm"):
+        problem = (f"-w must be an .xlsx/.xlsm file, got {workbook.name!r}. Download Google Sheets as "
+                   "Microsoft Excel (.xlsx); re-save old .xls files as .xlsx")
+    if problem:
+        print(f"Error: {problem}", file=sys.stderr)
+        return 2
     if args.in_place:
         out = workbook
     else:
@@ -91,7 +142,14 @@ def cmd_update(args) -> int:
     by_sheet = {l.sheet: l for l in ledgers}
     groups: dict[str, list[Statement]] = defaultdict(list)
     failed = False
-    for path in args.statements:
+    statements = expand_statements(args.statements)
+    if not statements:
+        print("No statements to import.")
+        return 1
+    if any(f.resolve() == workbook.resolve() for f in statements):
+        print(f"The workbook {workbook.name} is in the statements folder; keep them apart.", file=sys.stderr)
+        return 2
+    for path in statements:
         st = _parse(path, facts)
         _print_statement(st, facts, verbose=args.verbose)
         if st.empty:
@@ -199,15 +257,15 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
 
     sp = sub.add_parser("dump", help="print the raw text of a PDF statement (for troubleshooting)")
-    sp.add_argument("statements", nargs="+", type=Path)
+    sp.add_argument("statements", nargs="+", type=Path, help="statement files and/or folders of statements")
     sp.set_defaults(func=cmd_dump)
 
     sp = sub.add_parser("parse", help="show the transactions found in statements and how they will be categorised")
-    sp.add_argument("statements", nargs="+", type=Path)
+    sp.add_argument("statements", nargs="+", type=Path, help="statement files and/or folders of statements")
     sp.set_defaults(func=cmd_parse)
 
     sp = sub.add_parser("update", help="add new statement transactions to the workbook")
-    sp.add_argument("statements", nargs="+", type=Path)
+    sp.add_argument("statements", nargs="+", type=Path, help="statement files and/or folders of statements")
     sp.add_argument("-w", "--workbook", type=Path, required=True, help="ledger workbook (.xlsx)")
     sp.add_argument("-o", "--output", type=Path, help="output file (default: <workbook>.wise.xlsx)")
     sp.add_argument("--in-place", action="store_true", help="overwrite the workbook (a timestamped backup is made)")
